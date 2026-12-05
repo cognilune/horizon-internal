@@ -8,13 +8,13 @@ export const number = (value: unknown, maximumFractionDigits = 1) =>
     : new Intl.NumberFormat("en-IN", { maximumFractionDigits }).format(
         Number(value),
       );
-export const money = (value: unknown) =>
+export const money = (value: unknown, currency = "INR") =>
   value === null || value === undefined
     ? "—"
     : new Intl.NumberFormat("en-IN", {
         style: "currency",
-        currency: "INR",
-        maximumFractionDigits: 0,
+        currency,
+        maximumFractionDigits: 2,
       }).format(Number(value));
 export const date = (value: unknown, withTime = false) =>
   value

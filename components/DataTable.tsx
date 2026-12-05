@@ -210,7 +210,7 @@ export function Cell({ row, column }: { row: DataRow; column: Column }) {
   if (column.type === "date")
     return <span className="nowrap">{date(value, true)}</span>;
   if (column.type === "money")
-    return <span className="numeric">{money(value)}</span>;
+    return <span className="numeric">{column.key === "amount" ? row.currency ? money(value,String(row.currency)) : `${value} · currency unavailable` : money(value)}</span>;
   if (column.type === "number")
     return <span className="numeric">{number(value)}</span>;
   if (column.type === "boolean")

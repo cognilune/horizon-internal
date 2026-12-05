@@ -1,9 +1,10 @@
 import { redirect, notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { PublicError } from "@/lib/db";
+import BillingViews from "@/components/BillingViews";
 import Dashboard from "@/components/Dashboard";
 export const dynamic = "force-dynamic";
-const sections = [
+const sections = ["billing","earnings",
   "overview",
   "users",
   "internal-users",

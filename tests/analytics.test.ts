@@ -26,8 +26,8 @@ test("overview reconciles wallets, reservations and provider-confirmed payments"
   );
   assert.equal(
     data.summary.gross,
-    1198,
-    "exclude duplicate order, pending payment and unconfirmed paid record",
+    0,
+    "Exclude unknown-mode historic receipts from live INR revenue",
   );
   assert.equal(
     data.summary.remaining,
@@ -45,7 +45,7 @@ test("overview reconciles wallets, reservations and provider-confirmed payments"
   );
   assert.equal(
     data.series.reduce((sum, r) => sum + Number(r.revenue), 0),
-    1198,
+    0,
   );
   const ledger = await table(db.query, "credits", filters());
   assert.equal(
@@ -180,7 +180,7 @@ test("confirmed payment data wins over a pending duplicate in the other billing 
       `INSERT INTO customer_workspace_payments VALUES ('confirmed-workspace','w2','bob','business','monthly',149900,'paid','order2','provider2','2026-10-02','2026-10-02');`,
     );
     const result = await overview(db.query, filters());
-    assert.equal(result.summary.gross, 2697);
+    assert.equal(result.summary.gross, 0);
     assert.equal(result.summary.pending, 0);
   } finally {
     await db.pg.exec("ROLLBACK");

@@ -23,6 +23,8 @@ import { GlobalSearch, EntityPicker } from "./Search";
 import { catalog, limitations, planLabel, statusOptions } from "@/lib/catalog";
 
 const navigation = [
+{id:"billing",label:"Billing",description:"Organisation currency, billing details and payment records."},
+{id:"earnings",label:"Earnings",description:"Live receipts by currency, week and month."},
   {
     id: "overview",
     label: "Overview",
@@ -506,7 +508,7 @@ export default function Dashboard({
     return () => document.removeEventListener("pointerdown", closeOnOutsideClick);
   }, [profile]);
   useEffect(() => {
-    if (["database", "kyc"].includes(section)) return;
+    if (["database", "kyc", "billing", "earnings"].includes(section)) return;
     const controller = new AbortController();
     setLoading(true);
     setError("");
@@ -870,7 +872,7 @@ export default function Dashboard({
                   <Icon name="internal-users" size={18} /> Add user
                 </button>
               )}
-              {!["settings", "internal-users", "database", "kyc"].includes(section) && (
+              {!["settings", "internal-users", "database", "kyc", "billing", "earnings"].includes(section) && (
                 <>
                   <button
                     className={`button icon-only ${loading ? "refreshing" : ""}`}
@@ -958,7 +960,7 @@ export default function Dashboard({
               {rangeError && <span role="alert">{rangeError}</span>}
             </form>
           )}
-          {!["settings", "internal-users", "database"].includes(section) && (
+          {!["settings", "internal-users", "database", "billing", "earnings"].includes(section) && (
             <>
               <div className="context-line">
                 <span className={`live-dot ${error ? "offline" : ""}`} />
@@ -1120,7 +1122,7 @@ export default function Dashboard({
                         accent: true,
                       },
                       {
-                        label: "Gross payments received",
+                        label: "Live payments · INR",
                         key: "gross",
                         icon: "payments",
                         currency: true,
@@ -1334,7 +1336,7 @@ export default function Dashboard({
                         key: "lifetime_gross",
                         icon: "payments",
                         currency: true,
-                        note: "Confirmed customer and workspace payments",
+                        note: "Verified live INR receipts",
                       },
                     ])}
                     <div className="plan-billing-toolbar">

@@ -3,6 +3,7 @@ import type { Query } from "../lib/db";
 // Isolated, in-memory test records. Never loaded by the application or a production database.
 export async function fixture() {
   const pg = new PGlite();
+await pg.exec('CREATE TABLE customer_billing_invoices(id text,mode text,snapshot jsonb)');
   await pg.exec(`
  SET TIME ZONE 'UTC';
  CREATE TABLE users(id text PRIMARY KEY,name text,email text,role text,status text,created_at timestamptz,last_login_at timestamptz);

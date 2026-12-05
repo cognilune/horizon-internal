@@ -60,7 +60,7 @@ export const model = `WITH
     AND wp.status IN ('paid','refunded') AND wp.razorpay_payment_id IS NOT NULL AND wp.paid_at IS NOT NULL
     AND NOT (p.status IN ('paid','refunded') AND p.razorpay_payment_id IS NOT NULL AND p.paid_at IS NOT NULL))
   UNION ALL
-  SELECT p.id,p.created_by,p.workspace_id,'workspace:'||p.plan_code,p.plan_code,'plan',p.billing_interval,p.amount_paise,'INR',p.status,
+  SELECT p.id,p.created_by,p.workspace_id,'workspace:'||p.plan_code,p.plan_code,'plan',p.billing_interval,p.amount_paise,coalesce(to_jsonb(p)->>'currency',(SELECT i.snapshot->'quote'->>'currency' FROM customer_billing_invoices i WHERE i.snapshot->>'paymentId'=p.razorpay_payment_id LIMIT 1)),p.status,
    p.razorpay_order_id,p.razorpay_payment_id,p.created_at,p.paid_at,NULL,'customer_workspace_payments'
   FROM customer_workspace_payments p WHERE NOT EXISTS (
    SELECT 1 FROM customer_payments cp WHERE (cp.razorpay_order_id=p.razorpay_order_id OR (p.razorpay_payment_id IS NOT NULL AND cp.razorpay_payment_id=p.razorpay_payment_id))
@@ -68,7 +68,7 @@ export const model = `WITH
      OR NOT (p.status IN ('paid','refunded') AND p.razorpay_payment_id IS NOT NULL AND p.paid_at IS NOT NULL)))
  ),
  payments AS (
-  SELECT p.*,CASE WHEN p.status IN ('paid','refunded') AND p.provider_payment_id IS NOT NULL AND p.paid_at IS NOT NULL THEN true ELSE false END verified,
+  SELECT p.*,CASE WHEN p.status IN ('paid','refunded') AND p.provider_payment_id IS NOT NULL AND p.paid_at IS NOT NULL THEN true ELSE false END verified,CASE WHEN p.status='paid' AND p.currency='INR' AND p.provider_payment_id IS NOT NULL AND p.paid_at IS NOT NULL AND EXISTS(SELECT 1 FROM customer_billing_invoices i WHERE i.snapshot->>'paymentId'=p.provider_payment_id AND i.mode='live') THEN true ELSE false END live_inr,
    COALESCE(p.paid_at,p.created_at) event_at
   FROM payments_raw p JOIN customers c ON c.id=p.user_id
  ),
@@ -165,7 +165,7 @@ export const tableQueries = {
   (SELECT COUNT(*)::int FROM scoped_wallets w WHERE w.user_id=c.id AND w.source='workspace') workspaces,
   (SELECT COUNT(*)::int FROM scoped_projects p WHERE p.owner_user_id=c.id) projects,
   (SELECT COUNT(*)::int FROM scoped_invites i WHERE i.invited_by=c.id) invited_members,
-  (SELECT COALESCE(SUM(p.amount_paise),0)::float/100 FROM scoped_payments p WHERE p.user_id=c.id AND p.verified) total_paid
+  (SELECT COALESCE(SUM(p.amount_paise),0)::float/100 FROM scoped_payments p WHERE p.user_id=c.id AND p.live_inr) total_paid
  FROM scoped_users c`,
   subscriptions: `SELECT s.id,s.user_id,u.name owner,u.email,s.name,s.plan_key plan,s.source,s.billing_interval,s.subscription_status status,
   CASE WHEN s.provider_subscription_status IS NOT NULL THEN s.provider_subscription_status

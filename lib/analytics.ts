@@ -33,11 +33,11 @@ export async function overview(query: Query, f: Filters) {
    (SELECT COALESCE(SUM(credits),0)::float FROM period_usage) credits,
    (SELECT COALESCE(SUM(credits),0)::float FROM scoped_usage WHERE created_at >= $2::timestamptz-($3::timestamptz-$2::timestamptz) AND created_at < $2) previous_credits,
    (SELECT COUNT(*)::int FROM period_usage) operations,
-   (SELECT COALESCE(SUM(amount_paise),0)::float/100 FROM period_payments WHERE verified) gross,
-   (SELECT COALESCE(SUM(amount_paise),0)::float/100 FROM scoped_payments WHERE verified) lifetime_gross,
-   (SELECT COALESCE(SUM(amount_paise),0)::float/100 FROM scoped_payments WHERE verified AND event_at >= date_trunc('month',$1::timestamptz AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' AND event_at < $1) month_gross,
-   (SELECT COALESCE(SUM(amount_paise),0)::float/100 FROM scoped_payments WHERE verified AND event_at >= date_trunc('day',$1::timestamptz AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' AND event_at < $1) today_gross,
-   (SELECT COALESCE(SUM(amount_paise),0)::float/100 FROM scoped_payments WHERE verified AND event_at >= $2::timestamptz-($3::timestamptz-$2::timestamptz) AND event_at < $2) previous_gross,
+   (SELECT COALESCE(SUM(amount_paise),0)::float/100 FROM period_payments WHERE live_inr) gross,
+   (SELECT COALESCE(SUM(amount_paise),0)::float/100 FROM scoped_payments WHERE live_inr) lifetime_gross,
+   (SELECT COALESCE(SUM(amount_paise),0)::float/100 FROM scoped_payments WHERE live_inr AND event_at >= date_trunc('month',$1::timestamptz AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' AND event_at < $1) month_gross,
+   (SELECT COALESCE(SUM(amount_paise),0)::float/100 FROM scoped_payments WHERE live_inr AND event_at >= date_trunc('day',$1::timestamptz AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' AND event_at < $1) today_gross,
+   (SELECT COALESCE(SUM(amount_paise),0)::float/100 FROM scoped_payments WHERE live_inr AND event_at >= $2::timestamptz-($3::timestamptz-$2::timestamptz) AND event_at < $2) previous_gross,
    (SELECT COUNT(*)::int FROM period_payments WHERE verified AND status='paid') successful,
    (SELECT COUNT(*)::int FROM period_payments WHERE status='failed') failed,
    (SELECT COUNT(*)::int FROM period_payments WHERE status='created') pending,
@@ -55,7 +55,7 @@ export async function overview(query: Query, f: Filters) {
     UNION ALL SELECT created_at,0,1,0,0,0,0 FROM scoped_workspace_history
     UNION ALL SELECT created_at,0,0,1,0,0,0 FROM scoped_projects
     UNION ALL SELECT created_at,0,0,0,credits::float,0,0 FROM scoped_usage
-    UNION ALL SELECT event_at,0,0,0,0,amount_paise::float/100,0 FROM scoped_payments WHERE verified
+    UNION ALL SELECT event_at,0,0,0,0,amount_paise::float/100,0 FROM scoped_payments WHERE live_inr
     UNION ALL SELECT created_at,0,0,0,0,0,1 FROM scoped_invites
    ), totals AS (SELECT date_trunc($8,occurred_at AT TIME ZONE 'UTC') AS day,SUM(users) users,SUM(workspaces) workspaces,SUM(projects) projects,SUM(credits) credits,SUM(revenue) revenue,SUM(invitations) invitations
     FROM events WHERE occurred_at>=$2 AND occurred_at<$3 GROUP BY 1)
@@ -79,14 +79,14 @@ export async function overview(query: Query, f: Filters) {
     model +
       `SELECT plan_key key,COUNT(DISTINCT user_id) FILTER(WHERE verified)::int ever_purchased,
     COALESCE(SUM(amount_paise) FILTER(WHERE verified),0)::float/100 gross,COUNT(*) FILTER(WHERE status='created')::int pending_orders
-    FROM scoped_payments WHERE verified OR status='created' GROUP BY plan_key`,
+    FROM scoped_payments WHERE live_inr OR status='created' GROUP BY plan_key`,
     params,
   );
   // Revenue must exclude unconfirmed orders even when reporting pending counts.
   const revenueByPlan = await query(
     model +
       `SELECT plan_key key,COUNT(DISTINCT user_id)::int purchasers,COALESCE(SUM(amount_paise),0)::float/100 revenue
-    FROM period_payments WHERE verified GROUP BY plan_key ORDER BY revenue DESC`,
+    FROM period_payments WHERE live_inr GROUP BY plan_key ORDER BY revenue DESC`,
     params,
   );
   const breakdowns: Record<string, Row[]> = {};

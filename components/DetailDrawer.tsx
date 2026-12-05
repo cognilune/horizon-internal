@@ -186,6 +186,7 @@ export default function DetailDrawer({
           </div>
         ) : (
           <>
+            {["users","workspaces"].includes(target.resource)&&<a className="button" href={"/billing?"+new URLSearchParams({[target.resource==="users"?"userId":"organizationId"]:target.id})}>View billing details</a>}
             <div className={`profile-heading ${target.resource === "projects" ? "project-profile-heading" : ""}`}>
               <span className="profile-icon">
                 <Icon name={target.resource} size={28} />
