@@ -45,6 +45,10 @@ export default async function DashboardPage({
       key={section}
       section={section}
       admin={{ name: admin.name, email: admin.email }}
-    />
+    >
+      {["billing", "earnings"].includes(section) ? (
+        <BillingViews earningsOnly={section === "earnings"} />
+      ) : undefined}
+    </Dashboard>
   );
 }
