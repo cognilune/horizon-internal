@@ -8,7 +8,7 @@ import {
 } from "node:crypto";
 import { promisify } from "node:util";
 import { getDb, PublicError } from "./db";
-import { authorizeSession, type Session } from "./session";
+import { authorizeSession, staffEmail, type Session } from "./session";
 export const COOKIE = "horizon_internal_session";
 const scrypt = promisify(rawScrypt);
 export async function hashPassword(password: string) {
@@ -59,6 +59,7 @@ export function sameOrigin(request: Request) {
     );
 }
 export async function checkCredentials(email: string, password: string) {
+  if(!staffEmail(email))throw new PublicError('Employee email required.',403);
   const db = getDb(false);
   // Email-wide limit cannot be bypassed with a spoofed forwarded IP or another app replica.
   const key = createHash("sha256")

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { audit, COOKIE } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { signSession } from "@/lib/session";
+import { signSession, staffEmail } from "@/lib/session";
 
 type GoogleTokens = { access_token?: string };
 type GoogleUser = {
@@ -77,6 +77,7 @@ export async function GET(request: NextRequest) {
       return loginError(request, "Google did not provide a verified email address.");
 
     const email = profile.email.trim().toLowerCase();
+    if(!staffEmail(email))return loginError(request,'Employee email required.');
     const db = getDb(false);
     const [user] = await db<{
       id: string;

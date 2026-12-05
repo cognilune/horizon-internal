@@ -6,7 +6,7 @@ const secret = "a-secure-test-only-key-at-least-32-characters";
 test("only a valid unexpired administrator token verifies", () => {
   const session = {
     userId: "u",
-    email: "admin@example.test",
+    email: "admin@occaza.com",
     name: "Admin",
     role: "admin",
     issuedAt: 100,
@@ -73,7 +73,7 @@ test("server rechecks current role and suspension despite a signed admin token",
   const token = signSession(
     {
       userId: "u",
-      email: "old@example.test",
+      email: "old@occaza.com",
       name: "Admin",
       role: "admin",
       issuedAt: 100,
@@ -83,7 +83,7 @@ test("server rechecks current role and suspension despite a signed admin token",
   );
   const lookup = async () => ({
     name: "Updated name",
-    email: "new@example.test",
+    email: "new@occaza.com",
     role: "admin",
     status: "active",
   });

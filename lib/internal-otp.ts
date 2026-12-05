@@ -1,4 +1,5 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
+import {staffEmail} from './session';
 
 export interface OtpQuery {
   query<T extends Record<string, unknown>>(
@@ -42,7 +43,7 @@ export const OTP_RESEND_SECONDS = 60;
 export function normalizeOtpEmail(value: unknown) {
   if (typeof value !== "string") return null;
   const email = value.trim().toLowerCase();
-  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+  return email.length <= 254 && staffEmail(email)
     ? email
     : null;
 }

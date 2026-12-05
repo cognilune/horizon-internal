@@ -31,8 +31,8 @@ async function setup() {
       user_id text PRIMARY KEY REFERENCES users(id),status text NOT NULL
     );
     INSERT INTO users VALUES
-      ('admin','Approved Admin','admin@example.test','admin','active',NULL,NULL),
-      ('customer','Customer','customer@example.test','customer','active',NULL,NULL);
+      ('admin','Approved Admin','admin@occaza.com','admin','active',NULL,NULL),
+      ('customer','Customer','customer@occaza.com','customer','active',NULL,NULL);
     INSERT INTO internal_admin_access VALUES ('admin','active');
   `);
   const adapt = (connection: { query: PGlite["query"] }): OtpQuery => ({
@@ -52,14 +52,14 @@ async function setup() {
 }
 
 test("OTP email normalization rejects malformed input", () => {
-  assert.equal(normalizeOtpEmail(" Admin@Example.Test "), "admin@example.test");
+  assert.equal(normalizeOtpEmail(" Admin@Occaza.Com "), "admin@occaza.com");
   assert.equal(normalizeOtpEmail("not-an-email"), null);
   assert.equal(normalizeOtpEmail(null), null);
 });
 
 test("an approved active administrator can request and consume one OTP", async () => {
   const { pg, auth, delivered } = await setup();
-  await auth.requestCode({ email: "ADMIN@example.test" }, "127.0.0.1");
+  await auth.requestCode({ email: "ADMIN@occaza.com" }, "127.0.0.1");
   const message = delivered();
   assert.ok(message);
   const user = await auth.verifyCode({ email: message.email, otp: message.otp });
@@ -74,7 +74,7 @@ test("an approved active administrator can request and consume one OTP", async (
 test("a customer with internal access can sign in without changing customer role", async () => {
   const { pg, auth, delivered } = await setup();
   await pg.query("INSERT INTO internal_admin_access VALUES ('customer','active')");
-  await auth.requestCode({ email: "customer@example.test" }, "127.0.0.4");
+  await auth.requestCode({ email: "customer@occaza.com" }, "127.0.0.4");
   const message = delivered();
   assert.ok(message);
   const user = await auth.verifyCode({ email: message.email, otp: message.otp });
@@ -88,13 +88,13 @@ test("a customer with internal access can sign in without changing customer role
 
 test("unapproved accounts receive no OTP and access is rechecked at verification", async () => {
   const first = await setup();
-  const generic = await first.auth.requestCode({ email: "customer@example.test" }, "127.0.0.2");
+  const generic = await first.auth.requestCode({ email: "customer@occaza.com" }, "127.0.0.2");
   assert.equal(generic.ok, true);
   assert.equal(first.delivered(), null);
   await first.pg.close();
 
   const second = await setup();
-  await second.auth.requestCode({ email: "admin@example.test" }, "127.0.0.3");
+  await second.auth.requestCode({ email: "admin@occaza.com" }, "127.0.0.3");
   const message = second.delivered();
   assert.ok(message);
   await second.pg.query("UPDATE users SET status='suspended' WHERE id='admin'");
