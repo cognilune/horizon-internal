@@ -1,5 +1,9 @@
 # Horizon Internal
 
+## Hosted startup
+
+Use `npm start` after `npm run build`. The production server binds to `0.0.0.0` and honors the platform's `PORT`; Railway domains currently target port 8080. Hosted startup preserves the configured application origins and does not import a sibling checkout's environment. Use `npm run start:local` only for the explicit local Horizon environment helper on port 3100.
+
 ### Database administration
 
 The `/database` page reads the primary Horizon database configured in `DATABASE_URL`. For each environment, apply platform migrations `098_internal_database_controls.sql` and `099_internal_database_inventory.sql`, then roll out the updated Horizon web service and all database workers before exposing the new Horizon Internal release. Old runtime replicas do not enforce the new flag. If the internal app uses a separate database role from the migration owner, grant that trusted server role `SELECT` on `public.internal_database_inventory` and `public.internal_database_actions` and `EXECUTE` on `public.internal_set_database_access(text,text,text,text,boolean,text)`. Keep execution private to the internal administration service. The transition function checks the signed-in administrator’s current account and writes the action to `public.internal_database_actions` atomically.
