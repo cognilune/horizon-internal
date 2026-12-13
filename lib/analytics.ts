@@ -78,8 +78,8 @@ export async function overview(query: Query, f: Filters) {
   const purchases = await query(
     model +
       `SELECT plan_key key,COUNT(DISTINCT user_id) FILTER(WHERE verified)::int ever_purchased,
-    COALESCE(SUM(amount_paise) FILTER(WHERE verified),0)::float/100 gross,COUNT(*) FILTER(WHERE status='created')::int pending_orders
-    FROM scoped_payments WHERE live_inr OR status='created' GROUP BY plan_key`,
+    COALESCE(SUM(amount_paise) FILTER(WHERE live_inr),0)::float/100 gross,COUNT(*) FILTER(WHERE status='created')::int pending_orders
+    FROM scoped_payments WHERE verified OR status='created' GROUP BY plan_key`,
     params,
   );
   // Revenue must exclude unconfirmed orders even when reporting pending counts.

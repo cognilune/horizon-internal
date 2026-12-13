@@ -1440,7 +1440,7 @@ export default function Dashboard({
                                 ))}
                               </dl>
                               <div className="plan-revenue">
-                                <span>Verified lifetime gross</span>
+                                <span>Verified lifetime gross · INR</span>
                                 <strong>{money(purchases?.gross || 0)}</strong>
                               </div>
                               <button

@@ -57,7 +57,7 @@ export const model = `WITH
   FROM wallets w
  ),
  payments_raw AS (
-  SELECT p.id,p.owner_user_id user_id,p.metadata->>'workspace_id' workspace_id,'account:'||COALESCE(p.plan_code,'topup') plan_key,
+  SELECT p.id,p.owner_user_id user_id,p.metadata->>'workspace_id' workspace_id,CASE WHEN p.metadata->>'workspace_id' IS NULL THEN 'account:'||COALESCE(p.plan_code,'topup') ELSE 'workspace:'||CASE p.plan_code WHEN 'lite' THEN 'starter' WHEN 'starter' THEN 'pro' WHEN 'pro' THEN 'business' ELSE 'topup' END END plan_key,
    p.plan_code,p.kind,p.billing_interval,p.amount_paise,p.currency,p.status,p.razorpay_order_id order_id,p.razorpay_payment_id provider_payment_id,
    p.created_at,p.paid_at,NULLIF(p.metadata->>'method','') method,'customer_payments' source
   FROM customer_payments p WHERE NOT EXISTS (
@@ -151,7 +151,7 @@ export const model = `WITH
  ),
  scoped_payments AS (
   SELECT p.* FROM payments p JOIN customers c ON c.id=p.user_id WHERE ($5::text='' OR p.user_id=$5) AND ($6::text='' OR p.workspace_id=$6)
-   AND ($4::text='' OR p.plan_key=$4) AND $7::text=''
+   AND ($4::text='' OR p.plan_key=$4 OR $4='account:lite' AND p.plan_key='workspace:starter' OR $4='account:starter' AND p.plan_key='workspace:pro' OR $4='account:pro' AND p.plan_key='workspace:business') AND $7::text=''
  ),
  scoped_invites AS (
   SELECT i.* FROM invites i JOIN scoped_users c ON c.id=i.user_id WHERE ($6::text='' OR i.workspace_id=$6) AND $7::text=''

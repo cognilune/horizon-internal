@@ -97,7 +97,7 @@ test("historical paid plan filtering is independent of current workspace plan", 
 });
 test("only verified purchasers count as ever purchased", async () => {
   const data = await overview(db.query, filters());
-  const plan = data.purchases.find((p) => p.key === "account:pro");
+  const plan = data.purchases.find((p) => p.key === "workspace:business");
   assert.equal(plan?.ever_purchased, 0);
 });
 test("workspace subscription rows use the latest provider status", async () => {
@@ -261,6 +261,9 @@ test("Starter paid access is separate from a future mandate and never invents da
     assert.equal(row.topup_balance,10);
     assert.equal(row.remaining,25);
     assert.equal((await overview(db.query,f)).summary.active_subscriptions,1);
+    await db.pg.exec(`INSERT INTO customer_payments VALUES('starter-captured','alice','{"workspace_id":"starter-test"}','lite','plan','monthly',366,'USD','paid','starter-order','starter-payment','2026-10-21','2026-10-21')`);
+    const purchases=await table(db.query,'payments',f,{allDates:true});assert.equal(purchases.total,1);assert.equal(purchases.rows[0].plan,'workspace:starter');
+    const stats=(await overview(db.query,f)).purchases.find(r=>r.key==='workspace:starter');assert.equal(stats?.ever_purchased,1);assert.equal(stats?.gross,0,'Never mix USD or test receipts into INR gross');
     const expired=await table(db.query,'subscriptions',parseFilters(new URLSearchParams({workspace:'starter-test'}),new Date('2026-12-01')),{allDates:true});
     assert.equal(expired.rows[0].status,'expired');
     assert.equal(expired.rows[0].plan_balance,0);
