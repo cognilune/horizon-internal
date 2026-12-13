@@ -31,8 +31,8 @@ test("overview reconciles wallets, reservations and provider-confirmed payments"
   );
   assert.equal(
     data.summary.remaining,
-    122,
-    "42 workspace + 80 expired-plan stored subscription credits; no duplicate account wallet",
+    42,
+    "Exclude expired plan credits; no duplicate account wallet",
   );
   assert.equal(data.summary.active_subscriptions, 1);
   assert.equal(data.summary.unverified, 1);
@@ -117,7 +117,7 @@ test("workspace subscription rows use the latest provider status", async () => {
     assert.equal(active?.subscription_display_status, "active");
     assert.equal(active?.subscription_kind, "Provider subscription");
     assert.equal(active?.provider_subscription_id, "provider-sub-1");
-    assert.equal(paused?.status, "inactive");
+    assert.equal(paused?.status, "expired");
     assert.equal(paused?.provider_subscription_status, "paused");
     assert.equal(entitlement?.status, "active");
     assert.equal(entitlement?.provider_subscription_status, null);
@@ -237,4 +237,33 @@ test("numeric sorting, membership roles and literal wildcard searches preserve r
       .total,
     0,
   );
+});
+
+
+test("Starter paid access is separate from a future mandate and never invents daily credits", async () => {
+  await db.pg.exec("BEGIN");
+  try {
+    await db.pg.exec(`INSERT INTO customer_workspaces
+      (id,name,owner_user_id,plan_code,billing_interval,status,daily_limit,daily_remaining,last_refill_on,subscription_credits,topup_credits,free_credits_until,plan_started_at,plan_expires_at,created_at,updated_at)
+      VALUES ('starter-test','Starter workspace','alice','starter','monthly','active',5,5,'2026-10-21',15,10,'2026-11-01','2026-10-21','2026-11-21','2026-10-21','2026-10-21');
+      INSERT INTO customer_workspace_subscriptions(id,workspace_id,owner_user_id,provider_subscription_id,plan_code,workspace_plan_code,billing_interval,status,created_at)
+      VALUES('starter-sub','starter-test','alice','future-mandate','lite','starter','monthly','created','2026-10-21');`);
+    const f=filters({workspace:'starter-test',plan:'workspace:starter'});
+    const result=await table(db.query,'subscriptions',f,{allDates:true});
+    assert.equal(result.total,1);
+    const row=result.rows[0];
+    assert.equal(row.status,'active');
+    assert.equal(row.provider_subscription_status,'created');
+    assert.equal(row.plan_allowance,15);
+    assert.equal(Number(row.daily_limit),0);
+    assert.equal(row.daily_remaining,0);
+    assert.equal(row.plan_balance,15);
+    assert.equal(row.topup_balance,10);
+    assert.equal(row.remaining,25);
+    assert.equal((await overview(db.query,f)).summary.active_subscriptions,1);
+    const expired=await table(db.query,'subscriptions',parseFilters(new URLSearchParams({workspace:'starter-test'}),new Date('2026-12-01')),{allDates:true});
+    assert.equal(expired.rows[0].status,'expired');
+    assert.equal(expired.rows[0].plan_balance,0);
+    assert.equal(expired.rows[0].remaining,10,'Purchased credits survive plan expiry');
+  } finally { await db.pg.exec('ROLLBACK'); }
 });

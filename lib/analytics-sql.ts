@@ -1,5 +1,8 @@
 // A single normalized model is shared by cards, reports, exports and drill-downs.
 // Values are always bound parameters. Identifiers used by callers come from fixed allowlists.
+const dailyCap = `CASE WHEN w.status<>'active' OR w.plan_code='starter' THEN 0
+ WHEN w.plan_code='free' THEN CASE WHEN w.free_credits_until>(SELECT now FROM clock) THEN w.daily_limit ELSE 0 END
+ WHEN w.plan_expires_at>(SELECT now FROM clock) AND (w.plan_code NOT IN ('pro','business') OR w.plan_started_at+interval '30 days'>(SELECT now FROM clock)) THEN w.daily_limit ELSE 0 END`;
 export const model = `WITH
  clock AS (SELECT $1::timestamptz now,$2::timestamptz start_at,$3::timestamptz end_at),
  customers AS (
@@ -10,9 +13,9 @@ export const model = `WITH
  wallets AS (
   SELECT w.id,w.owner_user_id user_id,w.name,w.plan_code,'workspace:'||w.plan_code plan_key,
    'workspace' source,w.billing_interval,CASE WHEN w.status='deleted' THEN 'suspended' ELSE w.status END status,w.created_at,w.updated_at,w.plan_started_at,w.plan_expires_at,
-   w.daily_limit,w.subscription_credits,w.topup_credits,
+   (${dailyCap}) daily_limit,CASE WHEN w.status='active' AND w.plan_code<>'free' AND w.plan_expires_at>(SELECT now FROM clock) THEN w.subscription_credits ELSE 0 END subscription_credits,w.topup_credits,
    CASE WHEN w.status='active' AND (CASE WHEN w.plan_code='free' THEN w.free_credits_until ELSE w.plan_expires_at END)>(SELECT now FROM clock)
-    THEN CASE WHEN w.last_refill_on<((SELECT now FROM clock) AT TIME ZONE 'UTC')::date THEN w.daily_limit ELSE w.daily_remaining END ELSE 0 END daily_remaining,
+    THEN CASE WHEN w.last_refill_on<((SELECT now FROM clock) AT TIME ZONE 'UTC')::date THEN (${dailyCap}) ELSE LEAST(w.daily_remaining,(${dailyCap})) END ELSE 0 END daily_remaining,
    CASE WHEN w.plan_code='free' THEN w.free_credits_until ELSE w.plan_expires_at END available_until,
    0::numeric rollover_credits,sub.provider_subscription_id,sub.provider_subscription_status,
    sub.current_period_start,sub.current_period_end,COALESCE(sub.cancel_at_cycle_end,false) cancel_at_cycle_end,
@@ -27,8 +30,8 @@ export const model = `WITH
   UNION ALL
   SELECT 'account:'||c.id,c.id,c.name||' (legacy account)',COALESCE(b.plan_code,'free'),'account:'||COALESCE(b.plan_code,'free'),
    'account',b.billing_interval,c.status,c.created_at,b.updated_at,b.plan_started_at,b.plan_expires_at,
-   COALESCE(w.daily_limit,0),COALESCE(b.subscription_credits,0),COALESCE(b.topup_credits,0),
-   CASE WHEN c.status='active' AND w.available_until>(SELECT now FROM clock) THEN CASE WHEN w.last_refill_on<((SELECT now FROM clock) AT TIME ZONE 'UTC')::date THEN w.daily_limit ELSE w.daily_remaining END ELSE 0 END,
+   CASE WHEN b.plan_code='lite' OR w.available_until<=(SELECT now FROM clock) THEN 0 ELSE COALESCE(w.daily_limit,0) END,CASE WHEN c.status='active' AND b.plan_code<>'free' AND b.plan_expires_at>(SELECT now FROM clock) THEN COALESCE(b.subscription_credits,0) ELSE 0 END,COALESCE(b.topup_credits,0),
+   CASE WHEN c.status='active' AND COALESCE(b.plan_code,'free')<>'lite' AND w.available_until>(SELECT now FROM clock) THEN CASE WHEN w.last_refill_on<((SELECT now FROM clock) AT TIME ZONE 'UTC')::date THEN w.daily_limit ELSE w.daily_remaining END ELSE 0 END,
    w.available_until,CASE WHEN (to_jsonb(b)->>'rollover_expires_at')::timestamptz>(SELECT now FROM clock) THEN COALESCE((to_jsonb(b)->>'rollover_credits')::numeric,0) ELSE 0 END,
    NULL::text,NULL::text,NULL::timestamptz,NULL::timestamptz,false,NULL::text,NULL::text
   FROM customers c LEFT JOIN customer_billing_accounts b ON b.owner_user_id=c.id LEFT JOIN customer_credit_wallets w ON w.owner_user_id=c.id
@@ -37,6 +40,8 @@ export const model = `WITH
  subscriptions AS (
   SELECT w.*,CASE WHEN w.plan_code='free' THEN 'free'
    WHEN w.status='pending_payment' THEN 'pending' WHEN w.status<>'active' THEN 'inactive'
+   WHEN w.plan_expires_at<=(SELECT now FROM clock) THEN 'expired'
+   WHEN w.plan_expires_at>(SELECT now FROM clock) THEN 'active'
    WHEN w.source='workspace' AND w.provider_subscription_status IS NOT NULL THEN CASE
     WHEN w.provider_subscription_status='active' AND (w.current_period_end IS NULL OR w.current_period_end>(SELECT now FROM clock)) THEN 'active'
     WHEN w.provider_subscription_status IN ('created','authenticated','pending') THEN 'pending'
@@ -45,7 +50,8 @@ export const model = `WITH
    WHEN w.plan_expires_at IS NULL THEN 'unknown'
    WHEN w.plan_expires_at<=(SELECT now FROM clock) THEN 'expired' ELSE 'active' END subscription_status,
    CASE WHEN w.status='active' THEN w.daily_remaining+w.subscription_credits+w.topup_credits+w.rollover_credits ELSE 0 END remaining,
-   CASE WHEN w.source='workspace' AND w.plan_code='pro' OR w.source='account' AND w.plan_code='starter' THEN 40
+   CASE WHEN w.source='workspace' AND w.plan_code='starter' OR w.source='account' AND w.plan_code='lite' THEN 15
+    WHEN w.source='workspace' AND w.plan_code='pro' OR w.source='account' AND w.plan_code='starter' THEN 40
     WHEN w.source='workspace' AND w.plan_code='business' OR w.source='account' AND w.plan_code='pro' THEN 120
     WHEN w.plan_code='free' THEN 0 ELSE NULL END plan_allowance
   FROM wallets w

@@ -15,5 +15,17 @@ test('billing keeps five original currencies, frozen invoice details, scoped rel
  assert.equal((await billingList(q,'payments',new URLSearchParams({mode:'live'}))).total,0);await assert.rejects(billingDetail(q,'organisations','staff_org',new URLSearchParams()),{status:404});assert.throws(()=>billingFilters(new URLSearchParams({currency:'EUR'})),{status:400});const report=await billingEarnings(q,new URLSearchParams());assert.equal(report.periods.length,3);assert.equal(report.periods[0].rows.reduce((n:number,r:any)=>n+r.count,0),0);assert.equal((await pg.query<{n:number}>('SELECT count(*)::int n FROM customer_payments')).rows[0].n,5);
  await pg.query("DELETE FROM customer_workspace_subscriptions WHERE workspace_id='org_USD'");await pg.query("UPDATE customer_workspaces SET plan_code='pro',billing_interval='yearly',plan_started_at=$1,plan_expires_at='2099-01-01' WHERE id='org_USD'",[at]);const prepaid=await billingList(q,'subscriptions',new URLSearchParams({currency:'USD'}));assert.equal(prepaid.rows[0].renewal,'manual');assert.equal(prepaid.rows[0].mode,'test');
  await pg.query(`UPDATE customer_billing_invoices SET mode='live',snapshot=jsonb_set(snapshot,'{mode}','"live"') WHERE id='p_INR'`);const live=await billingEarnings(q,new URLSearchParams());assert.equal(live.periods[0].rows.reduce((n:number,r:any)=>n+r.count,0),1);assert.equal(live.periods[0].inr.baseMinor,10000);
+
+ const [original]=await q("SELECT snapshot FROM customer_billing_invoices WHERE id='p_USD'");
+ const starter=structuredClone(original.snapshot);starter.id='starter_payment';starter.paymentId='starter_provider';starter.invoiceNumber='T/HZ/STARTER';starter.quote.purchase={kind:'plan',plan:'lite',interval:'monthly'};starter.quote.baseMinor=349;starter.quote.processingMinor=17;starter.quote.totalMinor=366;
+ await pg.query("INSERT INTO customer_payments VALUES('starter_payment','owner',$1,'USD',366,'paid','plan','starter_provider','starter_order',$2,$2)",[JSON.stringify({workspace_id:'org_USD',billing_quote:starter.quote}),at]);
+ await pg.query("INSERT INTO customer_billing_invoices(id,invoice_number,mode,snapshot,workspace_id,issued_at) VALUES('starter_payment','T/HZ/STARTER','test',$1,'org_USD',$2)",[JSON.stringify(starter),at]);
+ const starterFilter=new URLSearchParams({plan:'Starter',currency:'USD'});
+ const starterRows=await billingList(q,'payments',starterFilter);assert.equal(starterRows.total,1);assert.equal(starterRows.rows[0].plan,'Starter');assert.equal(starterRows.rows[0].planKey,'account:lite');
+ assert.equal((await billingList(q,'payments',new URLSearchParams({plan:'Plus'}))).total,5,'Historical Plus prices retain their identity');
+ assert.equal((await billingEarnings(q,starterFilter)).periods[0].rows.reduce((n:number,r:any)=>n+r.count,0),0,'Test receipts never become live earnings');
+ await pg.query("UPDATE customer_billing_invoices SET mode='live' WHERE id='starter_payment'");
+ const starterEarnings=await billingEarnings(q,starterFilter);assert.equal(starterEarnings.periods[0].rows.find((r:any)=>r.currency==='USD')!.baseMinor,349);assert.equal(starterEarnings.periods[0].rows.find((r:any)=>r.currency==='INR')!.count,0,'Plan filter must reach earnings reports');
+ assert.throws(()=>billingFilters(new URLSearchParams({plan:'invalid'})),{status:400});
  }finally{await pg.close();}
 });

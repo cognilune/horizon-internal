@@ -20,7 +20,7 @@ import DatabaseManagement, { DatabaseOverview } from "./DatabaseManagement";
 import DetailDrawer from "./DetailDrawer";
 import InternalUsers from "./InternalUsers";
 import { GlobalSearch, EntityPicker } from "./Search";
-import { catalog, limitations, planLabel, statusOptions } from "@/lib/catalog";
+import { catalog, catalogPrice, pricingCurrencies, type PricingCurrency, limitations, planLabel, statusOptions } from "@/lib/catalog";
 
 const navigation = [
 {id:"billing",label:"Billing",description:"Organisation currency, billing details and payment records."},
@@ -110,7 +110,7 @@ const periods = [
 
 const visiblePlans = catalog
   .filter((plan) =>
-    ["workspace:free", "workspace:pro", "workspace:business"].includes(
+    ["workspace:free", "workspace:starter", "workspace:pro", "workspace:business"].includes(
       plan.key,
     ),
   );
@@ -422,6 +422,7 @@ export default function Dashboard({
   const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">(
     "monthly",
   );
+  const [priceCurrency, setPriceCurrency] = useState<PricingCurrency>("INR");
   const [customStart, setCustomStart] = useState(p.get("start") || ""),
     [customEnd, setCustomEnd] = useState(p.get("end") || ""),
     [custom, setCustom] = useState(false),
@@ -1340,6 +1341,7 @@ export default function Dashboard({
                       },
                     ])}
                     <div className="plan-billing-toolbar">
+                      <div role="group" aria-label="Plan price currency">{pricingCurrencies.map(currency => <button key={currency} className={priceCurrency===currency?"selected":""} aria-pressed={priceCurrency===currency} onClick={()=>setPriceCurrency(currency)}>{currency}</button>)}</div>
                       <div
                         className="billing-switcher"
                         role="group"
@@ -1385,7 +1387,7 @@ export default function Dashboard({
                               <p className="plan-price">
                                 {plan[billingCycle] === null
                                   ? "Custom"
-                                  : money(plan[billingCycle])}
+                                  : money(catalogPrice(plan.key,billingCycle,priceCurrency),priceCurrency)}
                                 <small>
                                   {plan[billingCycle] !== null
                                     ? billingCycle === "monthly"
@@ -1399,13 +1401,13 @@ export default function Dashboard({
                                   ? "Custom billing agreement"
                                   : billingCycle === "monthly"
                                     ? "Billed monthly"
-                                    : `${money(Number(plan.yearly) / 12)} monthly equivalent · billed yearly`}
+                                    : `${money(Number(catalogPrice(plan.key,"yearly",priceCurrency)) / 12,priceCurrency)} monthly equivalent · billed yearly`}
                               </p>
                               <div className="plan-quota">
                                 <Icon name="credits" size={15} />
                                 {plan.credits === null
                                   ? "Custom allowance"
-                                  : `${number(plan.credits)} plan credits + ${number(plan.daily)} daily`}
+                                  : `${number(plan.credits)} monthly credits${plan.daily ? ` + ${number(plan.daily)} daily for the first 30 days` : ""}`}
                               </div>
                               <dl className="plan-stats">
                                 {[
@@ -1459,8 +1461,7 @@ export default function Dashboard({
                     </div>
                     <p className="data-note">
                       Plans use Horizon&apos;s canonical commercial catalog.
-                      Workspace subscription status comes from the latest
-                      provider record.
+                      Paid access follows the paid term; mandate status comes from the latest provider record. Prices exclude GST and processing.
                     </p>
                     <DataTable
                       resource="subscriptions"

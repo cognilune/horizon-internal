@@ -1,6 +1,7 @@
 // Configuration, not analytics data. Source: Horizon's canonical
 // lib/plan-catalog.ts. Stored workspace codes predate the public names:
-// `pro` is Plus and `business` is Pro.
+// Workspace `starter` is Starter, `pro` is Plus, `business` is Pro.
+// Billing/account `lite` is Starter; legacy `starter` remains Plus.
 export const catalog = [
   {
     key: "workspace:free",
@@ -12,6 +13,7 @@ export const catalog = [
     daily: 5,
     mapping: "Free · 5 daily credits during eligibility",
   },
+  { key: "workspace:starter", name: "Starter", source: "Workspace", monthly: 299, yearly: 2990, credits: 15, daily: 0, mapping: "Horizon Starter" },
   {
     key: "workspace:pro",
     name: "Plus",
@@ -52,15 +54,16 @@ export const catalog = [
     daily: 5,
     mapping: "Legacy account without a workspace",
   },
+  { key: "account:lite", name: "Starter", source: "Account", monthly: 299, yearly: 2990, credits: 15, daily: 0, mapping: "Equivalent workspace tier: Starter" },
   {
     key: "account:starter",
-    name: "Starter",
+    name: "Plus",
     source: "Account",
     monthly: 799,
     yearly: 7990,
     credits: 40,
     daily: 5,
-    mapping: "Equivalent workspace tier: Pro",
+    mapping: "Equivalent workspace tier: Plus",
   },
   {
     key: "account:pro",
@@ -70,7 +73,7 @@ export const catalog = [
     yearly: 24990,
     credits: 120,
     daily: 5,
-    mapping: "Equivalent workspace tier: Business · annual prices differ",
+    mapping: "Equivalent workspace tier: Pro",
   },
 ];
 export function planLabel(value: unknown) {
@@ -241,3 +244,18 @@ export const limitations = [
       "Last active uses the latest account session activity or login. It is not a complete historical activity stream. Project timelines include recorded operations and creation/update dates.",
   },
 ];
+
+export const pricingCurrencies = ["INR", "USD", "GBP", "AUD", "CAD"] as const;
+export type PricingCurrency = typeof pricingCurrencies[number];
+const regionalMonthly = {
+  USD: [0, 3.49, 9, 29], GBP: [0, 2.49, 7, 22],
+  AUD: [0, 4.99, 14, 44], CAD: [0, 4.99, 12, 39],
+};
+export function catalogPrice(key: string, interval: "monthly" | "yearly", currency: PricingCurrency = "INR") {
+  const plan = catalog.find(p => p.key === key);
+  if (!plan || plan[interval] === null) return null;
+  if (currency === "INR") return plan[interval];
+  const tier = key.endsWith(":free") ? 0 : ["workspace:starter", "account:lite"].includes(key) ? 1
+    : ["workspace:pro", "account:starter"].includes(key) ? 2 : 3;
+  return regionalMonthly[currency][tier] * (interval === "yearly" ? 10 : 1);
+}

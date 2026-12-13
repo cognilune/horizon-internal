@@ -46,7 +46,7 @@ export async function renderBillingInvoice(invoice: BillingInvoice) {
   let right=text(q.buyer.companyName,310,163,241,11,true);
   for(const value of [q.buyer.address,`${q.buyer.city}, ${q.buyer.postalCode}, ${q.buyer.country}`,q.buyer.gstin?`GSTIN ${q.buyer.gstin}`:""])if(value)right=text(value,310,right+5,241,9,false,muted);
   y=Math.max(left,right)+28;room(65);page.drawRectangle({x:44,y:841.89-y-30,width:507,height:30,color:tint});draw("DESCRIPTION",56,y+9,8,true,accent);draw("AMOUNT",490,y+9,8,true,accent);y+=43;
-  const description=q.purchase.kind==="topup"?`${q.purchase.credits} Horizon credits`:`Horizon ${q.purchase.plan==="starter"?"Plus":"Pro"} · ${q.purchase.interval==="yearly"?"yearly prepaid":"monthly subscription"}`;
+  const description=q.purchase.kind==="topup"?`${q.purchase.credits} Horizon credits`:`Horizon ${q.purchase.plan==="lite"?"Starter":q.purchase.plan==="starter"?"Plus":"Pro"} · ${q.purchase.interval==="yearly"?"yearly prepaid":"monthly subscription"}`;
   draw(description,56,y,10,true);const base=money(q.baseMinor);draw(base,539-width(base,10,true),y,10,true);y+=28;draw(`SAC ${q.seller.sac}`,56,y,8,false,muted);y+=28;
   const rows:Array<[string,number]>=[["Processing charge",q.processingMinor],...(q.treatment==="cgst_sgst"?[["CGST (9%)",q.cgstMinor],["SGST (9%)",q.sgstMinor]] as Array<[string,number]>:q.treatment==="igst"?[["IGST (18%)",q.igstMinor]] as Array<[string,number]>:[["IGST (0%)",0]] as Array<[string,number]>)];
   for(const[label,value]of rows){room(28);draw(label,56,y,9,false,muted);const amount=money(value);draw(amount,539-width(amount,9,false),y,9,false);y+=27;}
